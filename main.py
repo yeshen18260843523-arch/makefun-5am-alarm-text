@@ -1,54 +1,61 @@
-"""The 5 A.M. Alarm Clock Text-Off.
+"""A 5 a.m. alarm, phrased like a network executive cancelling a show.
 
-What if the alarm clock could text you first — politely, and with a
-memory of who set it?  This entry is that message: one short line,
-ending in a period, blaming last night's version of you.
+Sleep is the only series anyone actually wants renewed, which is why
+the announcement has to sound so coldly corporate.  This module keeps
+the notice in one place, checks its broadcast details, and delivers
+it to the output file exactly as scheduled.
 """
 
 import os
 
-WAKE_TIME = "5 a.m."
+TEXT_AT_DAWN = (
+    "It's 5 a.m. — I've cancelled the rest of your dream's season, "
+    "effective immediately."
+)
+CHARACTER_BUDGET = 140
+DESTINATION = "/output/entry.txt"
 
 
-def compose_text():
-    """The alarm's opening (and only) message to its owner."""
-    return (
-        f"It's {WAKE_TIME} — your dreams have been cancelled due to "
-        "a decision you made with last night's confidence."
-    )
+class CancellationNotice:
+    """Wraps the dawn text so its rules travel with the wording."""
 
+    def __init__(self, wording: str) -> None:
+        self.wording = wording
 
-def vet_message(msg):
-    """Contest rules: short, one line, and it must end with a period."""
-    if "\n" in msg:
-        raise ValueError("one text, one line")
-    if not msg.endswith("."):
-        raise ValueError("the message must end with a period")
-    if WAKE_TIME not in msg:
-        raise ValueError("the alarm should state the time it is ruining")
-    if len(msg) > 160:
-        raise ValueError("keep it text-message short")
-    # Deadpan is the whole personality: no shouting, no emoji, and the
-    # blame has to land on last night's confidence specifically.
-    if "!" in msg:
-        raise ValueError("an alarm this smug does not use exclamation marks")
-    if "last night's confidence" not in msg:
-        raise ValueError("the culprit must be named")
-    return msg
+    def check_schedule(self) -> None:
+        """Verify the hour, the verdict, and the final full stop."""
+        text = self.wording
+        problems = []
+        if "\n" in text:
+            problems.append("a text message here is a single line")
+        if len(text) > CHARACTER_BUDGET:
+            problems.append(
+                f"{len(text)} characters will not fit the "
+                f"{CHARACTER_BUDGET}-character slot"
+            )
+        if not text.startswith("It's 5 a.m."):
+            problems.append("the notice must open by naming the cruel hour")
+        if "cancelled the rest of your dream's season" not in text:
+            problems.append("the dream's season has to be the thing cancelled")
+        if not text.endswith("effective immediately."):
+            problems.append("it must land on 'effective immediately.'")
+        if text.count("—") != 1:
+            problems.append("exactly one em dash sets up the punchline")
+        if "!" in text or "?" in text:
+            problems.append("executives do not shout or ask; keep it frosty")
+        if problems:
+            raise SystemExit("Unschedulable notice: " + "; ".join(problems))
 
-
-def send(msg):
-    """Deliver to /output/entry.txt; fall back to the current folder."""
-    try:
-        os.makedirs("/output", exist_ok=True)
-        with open("/output/entry.txt", "w", encoding="utf-8") as fh:
-            fh.write(msg)
-    except OSError:
-        with open("entry.txt", "w", encoding="utf-8") as fh:
-            fh.write(msg)
+    def deliver(self) -> None:
+        """Create the output folder if needed and drop the text in."""
+        folder = os.path.dirname(DESTINATION)
+        os.makedirs(folder, exist_ok=True)
+        with open(DESTINATION, "w", encoding="utf-8", newline="") as handle:
+            handle.write(self.wording)
 
 
 if __name__ == "__main__":
-    message = vet_message(compose_text())
-    send(message)
-    print(f"[{WAKE_TIME}] {message} ({len(message)} chars)")
+    notice = CancellationNotice(TEXT_AT_DAWN)
+    notice.check_schedule()
+    notice.deliver()
+    print(notice.wording)
